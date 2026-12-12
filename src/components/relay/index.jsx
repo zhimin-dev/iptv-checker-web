@@ -22,6 +22,7 @@ import PlayCircleOutlineIcon from '@mui/icons-material/PlayCircleOutline';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import StopIcon from '@mui/icons-material/Stop';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
+import MenuItem from '@mui/material/MenuItem';
 import { useTranslation } from "react-i18next";
 import { ApiTaskService } from '../../services/apiTaskService';
 
@@ -45,6 +46,8 @@ export default function RelayPage() {
     // 分片参数（服务端配置，桌面端启用流畅模式时使用）
     const [hlsTime, setHlsTime] = useState('4');
     const [keepSegments, setKeepSegments] = useState('30');
+    const [downloadConcurrency, setDownloadConcurrency] = useState('4');
+    const [variantMode, setVariantMode] = useState('highest');
     const [savingConfig, setSavingConfig] = useState(false);
 
     const showMsg = (msg) => {
@@ -75,6 +78,8 @@ export default function RelayPage() {
             .then((d) => {
                 if (d && typeof d.hls_time === 'number') setHlsTime(String(d.hls_time));
                 if (d && typeof d.keep_segments === 'number') setKeepSegments(String(d.keep_segments));
+                if (d && typeof d.download_concurrency === 'number') setDownloadConcurrency(String(d.download_concurrency));
+                if (d && d.variant_mode) setVariantMode(d.variant_mode);
             })
             .catch(() => {});
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -86,6 +91,8 @@ export default function RelayPage() {
             await taskService.setRelayConfig({
                 hls_time: Number(hlsTime) || 4,
                 keep_segments: Number(keepSegments) || 30,
+                download_concurrency: Number(downloadConcurrency) || 4,
+                variant_mode: variantMode,
             });
             showMsg(t('保存成功'));
         } catch (e) {
@@ -210,6 +217,18 @@ export default function RelayPage() {
                     inputProps={{ min: 3, max: 60 }}
                     sx={{ width: 150 }}
                 />
+                <TextField
+                    size="small" type="number" label="分片并发下载数" value={downloadConcurrency}
+                    onChange={(e) => setDownloadConcurrency(e.target.value)}
+                    inputProps={{ min: 1, max: 8 }} sx={{ width: 160 }}
+                />
+                <TextField
+                    size="small" select label="多码率策略" value={variantMode}
+                    onChange={(e) => setVariantMode(e.target.value)} sx={{ width: 170 }}
+                >
+                    <MenuItem value="highest">画质优先</MenuItem>
+                    <MenuItem value="lowest">慢网流畅优先</MenuItem>
+                </TextField>
                 <Button
                     variant="contained"
                     size="small"

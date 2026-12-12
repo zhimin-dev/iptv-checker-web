@@ -33,8 +33,8 @@ import MoodBadIcon from '@mui/icons-material/MoodBad';
 import PublicIcon from '@mui/icons-material/Public';
 import UploadIcon from '@mui/icons-material/Upload';
 import AddIcon from '@mui/icons-material/Add';
+import { scheduleTypeList, cronForSchedule, parseSchedule, scheduleLabel } from './schedule';
 
-const run_type_list = [{ "value": "EveryDay", "name": "每天" }, { "value": "EveryHour", "name": "每小时" }];
 const output_extenion = ".m3u";
 
 const defaultValue = {
@@ -43,6 +43,12 @@ const defaultValue = {
         "result_name": "",
         "md5": "",
         "run_type": "EveryDay",
+        "cron": "",
+        "enabled": true,
+        "schedule_type": "EveryDay",
+        "schedule_hour": 3,
+        "schedule_minute": 0,
+        "schedule_weekday": 0,
         "keyword_dislike": [],
         "keyword_like": [],
         "http_timeout": 20000,
@@ -101,6 +107,9 @@ export const TaskForm = ({ onClose, formValue, open, onSave, handleSave, handleD
                 original: {
                     ...formValue.original,
                     result_name: formValue.original.result_name,
+                    cron: formValue.original.cron ?? '',
+                    enabled: formValue.original.enabled ?? true,
+                    ...parseSchedule(formValue.original),
                     http_timeout: formValue.original.http_timeout ?? 0,
                     check_timeout: formValue.original.check_timeout ?? 0,
                     concurrent: formValue.original.concurrent ?? 0,
@@ -155,7 +164,13 @@ export const TaskForm = ({ onClose, formValue, open, onSave, handleSave, handleD
             let msg = t('基础配置为空')
             alert(msg)
         } else{
-            handleSave(task);
+            handleSave({
+                ...task,
+                original: {
+                    ...task.original,
+                    cron: cronForSchedule(task.original),
+                }
+            });
             onClose();
         }
     };
@@ -323,13 +338,17 @@ export const TaskForm = ({ onClose, formValue, open, onSave, handleSave, handleD
         });
     }
 
-    const handleChangeRunType = (e) => {
-        setTask({
-            ...task,
-            original: {
-                ...task.original,
-                run_type: e.target.value
+    const handleScheduleChange = (field, value) => {
+        setTask((current) => {
+            const original = {
+                ...current.original,
+                [field]: field.startsWith('schedule_') && field !== 'schedule_type' ? Number(value) : value,
+            };
+            if (field === 'schedule_type') {
+                original.run_type = value === 'EveryHour' ? 'EveryHour' : 'EveryDay';
             }
+            original.cron = cronForSchedule(original);
+            return { ...current, original };
         });
     }
 
@@ -450,26 +469,56 @@ export const TaskForm = ({ onClose, formValue, open, onSave, handleSave, handleD
                         </FormControl>
                         {
                             checkType === 'server' ? (
-                                <FormControl fullWidth style={{
-                                    margin: "0 0 20px",
-                                }}>
-                                    <InputLabel id="demo-simple-select-standard-label">{t('定时检查时间')}</InputLabel>
+                                <FormControl fullWidth style={{ margin: "0 0 20px" }}>
+                                    <InputLabel id="schedule-type-label">{t('定时检查时间')}</InputLabel>
                                     <Select
-                                        labelId="demo-simple-select-standard-label"
-                                        id="demo-simple-select-standard"
-                                        value={task.original.run_type}
+                                        labelId="schedule-type-label"
+                                        value={task.original.schedule_type || 'EveryDay'}
                                         label={t('定时检查时间')}
-                                        onChange={handleChangeRunType}
+                                        onChange={(e) => handleScheduleChange('schedule_type', e.target.value)}
                                     >
-                                        {
-                                            run_type_list.map((value, index) => (
-                                                <MenuItem value={value.value} key={index}>{t(value.name)}</MenuItem>
-                                            ))
-                                        }
+                                        {scheduleTypeList.map((value) => (
+                                            <MenuItem value={value.value} key={value.value}>{t(value.name)}</MenuItem>
+                                        ))}
                                     </Select>
+                                    <FormHelperText>{scheduleLabel({ ...task.original, cron: cronForSchedule(task.original) })}</FormHelperText>
                                 </FormControl>
                             ) : ''
                         }
+                        {checkType === 'server' && task.original.schedule_type === 'EveryHour' ? (
+                            <TextField
+                                fullWidth type="number" label="每小时的第几分" value={task.original.schedule_minute}
+                                inputProps={{ min: 0, max: 59 }} onChange={(e) => handleScheduleChange('schedule_minute', e.target.value)}
+                                sx={{ mb: 2 }}
+                            />
+                        ) : null}
+                        {checkType === 'server' && ['EveryDay', 'EveryWeek'].includes(task.original.schedule_type) ? (
+                            <Stack direction="row" spacing={2} sx={{ mb: 2 }}>
+                                {task.original.schedule_type === 'EveryWeek' ? (
+                                    <FormControl fullWidth>
+                                        <InputLabel>星期</InputLabel>
+                                        <Select value={task.original.schedule_weekday} label="星期" onChange={(e) => handleScheduleChange('schedule_weekday', e.target.value)}>
+                                            {['周日', '周一', '周二', '周三', '周四', '周五', '周六'].map((name, index) => <MenuItem key={name} value={index}>{name}</MenuItem>)}
+                                        </Select>
+                                    </FormControl>
+                                ) : null}
+                                <TextField fullWidth type="number" label="小时" value={task.original.schedule_hour}
+                                    inputProps={{ min: 0, max: 23 }} onChange={(e) => handleScheduleChange('schedule_hour', e.target.value)} />
+                                <TextField fullWidth type="number" label="分钟" value={task.original.schedule_minute}
+                                    inputProps={{ min: 0, max: 59 }} onChange={(e) => handleScheduleChange('schedule_minute', e.target.value)} />
+                            </Stack>
+                        ) : null}
+                        {checkType === 'server' && task.original.schedule_type === 'Custom' ? (
+                            <FormControl fullWidth style={{ margin: "0 0 20px" }}>
+                                <TextField
+                                    label="自定义 Cron"
+                                    placeholder="0 3 * * *"
+                                    value={task.original.cron ?? ''}
+                                    onChange={(e) => handleInputChange('cron', e.target.value)}
+                                    helperText="标准五字段：分 时 日 月 周，仅建议高级用户使用"
+                                />
+                            </FormControl>
+                        ) : null}
                         {
                             checkType === 'server' ? (
                                 <FormControl fullWidth style={{

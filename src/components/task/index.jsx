@@ -11,12 +11,12 @@ import TableRow from '@mui/material/TableRow';
 import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
 import Snackbar from '@mui/material/Snackbar';
+import Alert from '@mui/material/Alert';
 import Typography from '@mui/material/Typography';
 import Dialog from '@mui/material/Dialog';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
-import CircularProgress from '@mui/material/CircularProgress';
 import AddIcon from '@mui/icons-material/Add';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { useTranslation } from "react-i18next";
@@ -28,14 +28,14 @@ import { TaskRow } from './TaskRow';
 import { DownloadDialog } from './DownloadDialog';
 import { ImportDialog, ExportDialog } from './ImportExportDialog';
 
-const run_type_list = [{ "value": "EveryDay", "name": "每天" }, { "value": "EveryHour", "name": "每小时" }]
-
 const defaultValue = {
     "original": {
         "urls": [],
         "result_name": "",
         "md5": "",
         "run_type": "EveryDay",
+        "cron": "",
+        "enabled": true,
         "keyword_dislike": [],
         "keyword_like": [],
         "http_timeout": 20000,
@@ -76,9 +76,11 @@ export default function TaskList() {
     const [showExportDialog, setShowExportDialog] = useState(false);
     const [exportBody, setExportBody] = useState('');
     const [nowTaskId, setNowTaskId] = useState('')
-    const [reportOpen, setReportOpen] = useState(false);
-    const [reports, setReports] = useState([]);
-    const [reportsLoading, setReportsLoading] = useState(false);
+    const [historyOpen, setHistoryOpen] = useState(false);
+    const [history, setHistory] = useState([]);
+    const [selectedHistory, setSelectedHistory] = useState(null);
+    const [historyAnalysis, setHistoryAnalysis] = useState(null);
+    const [historyAnalyzing, setHistoryAnalyzing] = useState(false);
 
     useEffect(() => {
         get_task_list();
@@ -113,6 +115,8 @@ export default function TaskList() {
             "result_name": value.original.result_name,
             "md5": "",
             "run_type": value.original.run_type,
+            "cron": value.original.cron || "",
+            "enabled": value.original.enabled ?? true,
             "keyword_dislike": value.original.keyword_dislike,
             "keyword_like": value.original.keyword_like,
             "http_timeout": value.original.http_timeout,
@@ -167,6 +171,50 @@ export default function TaskList() {
         }
     };
 
+    const stopTask = async (id) => {
+        try {
+            await taskService.stopTask(id);
+            handleOpenAlertBar(t('已发送停止请求'));
+            setTimeout(get_task_list, 300);
+        } catch (e) {
+            handleOpenAlertBar(t('操作失败'));
+        }
+    };
+
+    const toggleEnabled = async (id, enabled) => {
+        try {
+            await taskService.setTaskEnabled(id, enabled);
+            get_task_list();
+        } catch (e) {
+            handleOpenAlertBar(t('操作失败'));
+        }
+    };
+
+    const openHistory = async (id) => {
+        try {
+            const data = await taskService.getTaskHistory(id);
+            setHistory(data.list || []);
+            setSelectedHistory(null);
+            setHistoryAnalysis(null);
+            setHistoryOpen(true);
+        } catch (e) {
+            handleOpenAlertBar(t('获取执行历史失败'));
+        }
+    };
+
+    const analyzeHistory = async (item) => {
+        if (!item.diagnostic_file) return;
+        setHistoryAnalyzing(true);
+        try {
+            const data = await taskService.analyzeDiagnostic(item.diagnostic_file);
+            setHistoryAnalysis(data);
+        } catch (e) {
+            handleOpenAlertBar(e.response?.data?.msg || t('AI 解读失败'));
+        } finally {
+            setHistoryAnalyzing(false);
+        }
+    };
+
     const getDownloadBody = async (id) => {
         // setOpenDownloadBody(true);
         try {
@@ -181,34 +229,6 @@ export default function TaskList() {
     const handleDownloadClose = (val) => {
         setOpenDownloadBody(val);
     };
-
-    /** 打开检测报告弹窗：可按任务过滤（output_id 为空时展示最近全部报告） */
-    const handleOpenReports = async (outputId) => {
-        setReportOpen(true);
-        setReportsLoading(true);
-        try {
-            const data = await taskService.getCheckReports(outputId);
-            setReports(data.list || []);
-        } catch (e) {
-            setReports([]);
-        } finally {
-            setReportsLoading(false);
-        }
-    };
-
-    const reportRows = [
-        { label: t('总数'), key: 'total' },
-        { label: 'm3u8', key: 'm3u8_total' },
-        { label: t('无效m3u8'), key: 'm3u8_invalid' },
-        { label: 'rtmp', key: 'rtmp' },
-        { label: 'rtsp', key: 'rtsp' },
-        { label: 'flv', key: 'flv' },
-        { label: 'ts', key: 'ts' },
-        { label: 'mp4', key: 'mp4' },
-        { label: t('其他'), key: 'other' },
-        { label: t('成功'), key: 'success' },
-        { label: t('失败'), key: 'failed' },
-    ];
 
     const fmtReportTime = (secs) => (secs ? new Date(secs * 1000).toLocaleString() : '-');
 
@@ -313,49 +333,57 @@ export default function TaskList() {
                 open={openDownloadBody}
                 onClose={handleDownloadClose}
             />
-            <Dialog open={reportOpen} onClose={() => setReportOpen(false)} maxWidth="lg" fullWidth>
-                <DialogTitle>{t('检测报告')}</DialogTitle>
+            <Dialog open={historyOpen} onClose={() => setHistoryOpen(false)} maxWidth="lg" fullWidth>
+                <DialogTitle>{t('执行历史与检测报告')}</DialogTitle>
                 <DialogContent dividers>
-                    {reportsLoading ? (
-                        <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-                            <CircularProgress />
-                        </Box>
-                    ) : reports.length === 0 ? (
-                        <Typography variant="body2" color="textSecondary" sx={{ py: 2 }}>
-                            {t('暂无数据')}
-                        </Typography>
-                    ) : (
-                        <TableContainer sx={{ maxHeight: 480 }}>
-                            <Table size="small" stickyHeader>
-                                <TableHead>
-                                    <TableRow>
-                                        <TableCell>{t('生成时间')}</TableCell>
-                                        {reportRows.map((r) => (
-                                            <TableCell key={r.key} align="right">{r.label}</TableCell>
-                                        ))}
-                                    </TableRow>
-                                </TableHead>
-                                <TableBody>
-                                    {reports.map((item, idx) => (
-                                        <TableRow key={item.file || idx} hover>
-                                            <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                                                {fmtReportTime(item.generated_at)}
-                                            </TableCell>
-                                            {reportRows.map((r) => (
-                                                <TableCell key={r.key} align="right">
-                                                    {item[r.key] ?? 0}
-                                                </TableCell>
-                                            ))}
-                                        </TableRow>
+                    {selectedHistory && (
+                        <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
+                            <Typography variant="subtitle1" fontWeight={600}>
+                                {fmtReportTime(selectedHistory.started_at)} · {selectedHistory.status}
+                            </Typography>
+                            {selectedHistory.report ? (
+                                <Box sx={{ my: 1 }}>
+                                    <Typography>总数 {selectedHistory.report.total} · 成功 {selectedHistory.report.success} · 失败 {selectedHistory.report.failed}</Typography>
+                                    <Typography variant="body2" color="text.secondary">
+                                        m3u8 {selectedHistory.report.m3u8_total} · rtmp {selectedHistory.report.rtmp} · rtsp {selectedHistory.report.rtsp} · 其他 {selectedHistory.report.other}
+                                    </Typography>
+                                </Box>
+                            ) : <Typography variant="body2" color="text.secondary" sx={{ my: 1 }}>本次没有生成检测报告</Typography>}
+                            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+                                {selectedHistory.diagnostic_file && <Button size="small" component="a" href={`/api/diagnostics/download/${selectedHistory.diagnostic_file}`}>下载诊断日志</Button>}
+                                {selectedHistory.diagnostic_file && <Button size="small" disabled={historyAnalyzing} onClick={() => analyzeHistory(selectedHistory)}>{historyAnalyzing ? 'AI 解读中' : 'AI 解读'}</Button>}
+                            </Box>
+                            {historyAnalysis && (
+                                <Alert severity="info" sx={{ mt: 1 }}>
+                                    <Typography variant="body2">{historyAnalysis.summary}</Typography>
+                                    {(historyAnalysis.suggestions || []).map((item, index) => (
+                                        <Typography key={index} variant="caption" sx={{ display: 'block' }}>
+                                            {item.setting}：{item.current} → {item.recommended}（{item.reason}）
+                                        </Typography>
                                     ))}
-                                </TableBody>
-                            </Table>
-                        </TableContainer>
+                                </Alert>
+                            )}
+                        </Paper>
+                    )}
+                    {history.length === 0 ? <Typography>{t('暂无数据')}</Typography> : (
+                        <Table size="small">
+                            <TableHead><TableRow>
+                                <TableCell>{t('开始时间')}</TableCell><TableCell>{t('状态')}</TableCell>
+                                <TableCell align="right">{t('耗时')}（ms）</TableCell><TableCell>{t('错误')}</TableCell><TableCell>{t('操作')}</TableCell>
+                            </TableRow></TableHead>
+                            <TableBody>{history.map((item, index) => (
+                                <TableRow key={`${item.started_at}-${index}`} selected={selectedHistory === item} hover>
+                                    <TableCell>{fmtReportTime(item.started_at)}</TableCell>
+                                    <TableCell>{item.status}</TableCell>
+                                    <TableCell align="right">{item.duration_ms}</TableCell>
+                                    <TableCell>{item.error || '-'}</TableCell>
+                                    <TableCell><Button size="small" onClick={() => { setSelectedHistory(item); setHistoryAnalysis(null); }}>{t('查看')}</Button></TableCell>
+                                </TableRow>
+                            ))}</TableBody>
+                        </Table>
                     )}
                 </DialogContent>
-                <DialogActions>
-                    <Button onClick={() => setReportOpen(false)}>{t('关闭')}</Button>
-                </DialogActions>
+                <DialogActions><Button onClick={() => setHistoryOpen(false)}>{t('关闭')}</Button></DialogActions>
             </Dialog>
             {/* <ImportDialog
                 open={showImportDialog}
@@ -386,7 +414,9 @@ export default function TaskList() {
                                     clickTask={() => handleClickOpen(row)}
                                     source="task"
                                     isNowHandle={row.id===nowTaskId}
-                                    onOpenReports={handleOpenReports}
+                                    onStopTask={stopTask}
+                                    onToggleEnabled={toggleEnabled}
+                                    onOpenHistory={openHistory}
                                 />
                             ))}
                         </TableBody>

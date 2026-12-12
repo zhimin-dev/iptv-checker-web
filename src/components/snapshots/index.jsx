@@ -31,9 +31,10 @@ export default function SnapshotsPage() {
     const [loading, setLoading] = useState(false);
     const [batchLoading, setBatchLoading] = useState(false);
     const [version, setVersion] = useState(0);
+    const [copied, setCopied] = useState(false);
     const [openSnackbar, setOpenSnackbar] = useState(false);
     const [snackbarMsg, setSnackbarMsg] = useState('');
-    // 当前 tab：checked = 已检查频道，fav = 收藏的频道
+    // 当前 tab：checked = 已检查频道，fav = 收藏的频道，healthy = 健康源频道
     const [tab, setTab] = useState('checked');
     // 当前页展示的频道
     const pagedItems = items.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
@@ -61,6 +62,42 @@ export default function SnapshotsPage() {
         setOpenSnackbar(true);
     };
 
+    const subscribePath = tab === 'healthy'
+        ? '/api/health/channels.m3u'
+        : tab === 'fav'
+            ? '/api/player/favourites.m3u8'
+            : '/api/player/checked.m3u8';
+    const subscribeUrl = `${window.location.origin}${subscribePath}`;
+    const copySubscribe = async () => {
+        try {
+            let success = false;
+            if (navigator.clipboard && window.isSecureContext) {
+                try {
+                    await navigator.clipboard.writeText(subscribeUrl);
+                    success = true;
+                } catch (e) {
+                    success = false;
+                }
+            }
+            if (!success) {
+                const input = document.createElement('textarea');
+                input.value = subscribeUrl;
+                input.style.position = 'fixed';
+                input.style.opacity = '0';
+                document.body.appendChild(input);
+                input.select();
+                success = document.execCommand('copy');
+                input.remove();
+            }
+            if (!success) throw new Error('copy failed');
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+            showMsg(t('复制成功'));
+        } catch (e) {
+            showMsg(t('复制失败'));
+        }
+    };
+
     const loadConfig = async () => {
         try {
             const d = await taskService.getSnapshotsConfig();
@@ -77,6 +114,9 @@ export default function SnapshotsPage() {
             if (which === 'fav') {
                 const d = await taskService.getFavouriteChannels(0, 200);
                 list = (d.list || []).slice(0, 200).map((c) => ({ name: c.name, url: c.url }));
+            } else if (which === 'healthy') {
+                const d = await taskService.getHealthyChannels();
+                list = (d.list || []).slice(0, 200).map((c) => ({ ...c }));
             } else {
                 const d = await taskService.getPlayerChannels('checked', false);
                 list = (d.list || []).slice(0, 200).map((c) => ({ ...c }));
@@ -206,6 +246,7 @@ export default function SnapshotsPage() {
                 <Tabs value={tab} onChange={(e, v) => setTab(v)} sx={{ minHeight: 0 }}>
                     <Tab value="checked" label={t('已检查频道')} sx={{ minHeight: 0, py: 0.5 }} />
                     <Tab value="fav" label={t('收藏的频道')} sx={{ minHeight: 0, py: 0.5 }} />
+                    <Tab value="healthy" label={t('健康的源频道')} sx={{ minHeight: 0, py: 0.5 }} />
                 </Tabs>
                 <FormControlLabel
                     control={
@@ -330,6 +371,18 @@ export default function SnapshotsPage() {
                     ) : null}
                 </Paper>
             )}
+            <Paper sx={{ p: 2, mt: 2 }}>
+                <Typography variant="subtitle2" sx={{ mb: 1 }}>订阅地址</Typography>
+                <Typography variant="caption" color="primary" sx={{ wordBreak: 'break-all', display: 'block', mb: 1 }}>
+                    {subscribeUrl}
+                </Typography>
+                <Button size="small" variant="outlined" onClick={copySubscribe}>
+                    {copied ? t('复制成功') : t('复制订阅地址')}
+                </Button>
+                <Button size="small" component="a" href={subscribePath} download sx={{ ml: 1 }}>
+                    下载 M3U
+                </Button>
+            </Paper>
         </Box>
     );
 }

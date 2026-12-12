@@ -17,9 +17,10 @@ import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import DeleteIcon from '@mui/icons-material/Delete';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp';
+import { scheduleLabel } from './schedule';
 import { color, justifyContent } from '@mui/system';
 
-export const TaskRow = ({ isNowHandle, row, clickTask, doTaskRightNow, source, showDownloadDialog, checkTaskRefetch, checkTaskContinue, checkTaskAgain, onOpenReports }) => {
+export const TaskRow = ({ isNowHandle, row, clickTask, doTaskRightNow, source, showDownloadDialog, checkTaskRefetch, checkTaskContinue, checkTaskAgain, onStopTask, onToggleEnabled, onOpenHistory }) => {
     const _mainContext = useContext(MainContext);
     const { t } = useTranslation();
 
@@ -108,11 +109,18 @@ export const TaskRow = ({ isNowHandle, row, clickTask, doTaskRightNow, source, s
                                             <Button color="success" onClick={() => handleTaskRightNow(row.id)}>{t('立即执行')}</Button>
                                         ) : ''
                                     }
-                                    {onOpenReports ? (
-                                        <Button color="info" size="small" onClick={() => onOpenReports(row.original.result_name || '')}>
-                                            {t('检测报告')}
+                                    {row.task_info.is_running && onStopTask ? (
+                                        <Button color="error" size="small" onClick={() => onStopTask(row.id)}>{t('停止')}</Button>
+                                    ) : null}
+                                    {!row.task_info.is_running && onToggleEnabled ? (
+                                        <Button size="small" onClick={() => onToggleEnabled(row.id, !(row.original.enabled ?? true))}>
+                                            {(row.original.enabled ?? true) ? t('暂停调度') : t('恢复调度')}
                                         </Button>
                                     ) : null}
+                                    {onOpenHistory ? (
+                                        <Button size="small" onClick={() => onOpenHistory(row.id)}>{t('历史')}</Button>
+                                    ) : null}
+
                                 </Box>
                             ) : (
                                 <Box style={{ display: "flex" }}>
@@ -135,7 +143,7 @@ export const TaskRow = ({ isNowHandle, row, clickTask, doTaskRightNow, source, s
                         ) : ''
                     }
                     <div>
-                        {t('当前状态')}：{isNowHandle?t('正在执行中'):t('待运行')}
+                        {t('当前状态')}：{row.task_info.is_running ? t('正在执行中') : ((row.original.enabled ?? true) ? t('待运行') : t('已暂停'))}
                     </div>
                     {
                         source === 'task' && row.task_info.next_run_time > 0 ? (
@@ -144,7 +152,7 @@ export const TaskRow = ({ isNowHandle, row, clickTask, doTaskRightNow, source, s
                     }
                     {
                         source === 'task' ? (
-                            <div>{t('运行时间')}：{row.task_info.run_type === 'EveryHour' ? t('每小时') : t('每天')}</div>
+                            <div>{t('运行时间')}：{scheduleLabel(row.original)}</div>
                         ) : ''
                     }
                     <div>

@@ -26,6 +26,9 @@ import FavouriteChannelsPage from '../components/favourite-channels';
 import RelayPage from '../components/relay';
 import SnapshotsPage from '../components/snapshots';
 import PlayIntro from '../components/play/intro';
+import HealthPage from '../components/health';
+import CompatSettings from '../components/settings/compat';
+import DiagnosticsPage from '../components/diagnostics';
 
 // 路由配置项说明：
 // path: 路由路径
@@ -78,6 +81,29 @@ export const routes = [
         name: "定时检查任务",
         icon: "CloudQueueIcon",
         element: <Task />,
+        handle: {
+            showMod: [0],
+            showHeader: true,
+            showSidebar: true
+        }
+    },
+    {
+        path: "/health",
+        name: "源健康中心",
+        icon: "FavoriteBorderIcon",
+        element: <HealthPage />,
+        handle: {
+            showMod: [0],
+            showHeader: true,
+            showSidebar: true
+        }
+    },
+    {
+        path: "/diagnostics",
+        name: "检查诊断",
+        icon: "SearchIcon",
+        element: <DiagnosticsPage />,
+        hideInMenu: true,
         handle: {
             showMod: [0],
             showHeader: true,
@@ -294,6 +320,13 @@ export const routes = [
                 name: "AI 配置",
                 icon: "AutoAwesomeIcon",
                 element: <AiConfigPage />,
+                handle: { showHeader: true, showSidebar: true }
+            },
+            {
+                path: "/settings/compat",
+                name: "播放器兼容",
+                icon: "HubIcon",
+                element: <CompatSettings />,
                 handle: { showHeader: true, showSidebar: true }
             },
             {

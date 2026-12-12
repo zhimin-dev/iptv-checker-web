@@ -71,6 +71,75 @@ export class ApiTaskService {
         return response.data;
     }
 
+    async stopTask(taskId) {
+        const response = await axios.post(`${this.baseUrl}/tasks/stop?task_id=${taskId}`);
+        return response.data;
+    }
+
+    async setTaskEnabled(taskId, enabled) {
+        const response = await axios.post(`${this.baseUrl}/tasks/enabled?task_id=${taskId}`, { enabled });
+        return response.data;
+    }
+
+    async getTaskHistory(taskId = '') {
+        const response = await axios.get(`${this.baseUrl}/tasks/history`, {
+            params: taskId ? { task_id: taskId, limit: 50 } : { limit: 50 },
+        });
+        return response.data;
+    }
+
+    async getHealthSummary() {
+        const response = await axios.get(`${this.baseUrl}/api/health/summary`);
+        return response.data;
+    }
+
+    async getHealthSources(keyword = '', status = 'all') {
+        const response = await axios.get(`${this.baseUrl}/api/health/sources`, {
+            params: { keyword, status, limit: 500 },
+        });
+        return response.data;
+    }
+
+    async setHealthBlacklist(url, blacklisted) {
+        const response = await axios.post(`${this.baseUrl}/api/health/blacklist`, { url, blacklisted });
+        return response.data;
+    }
+
+    async clearHealthSources() {
+        const response = await axios.delete(`${this.baseUrl}/api/health/sources`);
+        return response.data;
+    }
+
+    async getHealthyChannels() {
+        const response = await axios.get(`${this.baseUrl}/api/health/channels`);
+        return response.data;
+    }
+
+    async getCompatConfig() {
+        const response = await axios.get(`${this.baseUrl}/api/compat/config`);
+        return response.data;
+    }
+
+    async saveCompatConfig(data) {
+        const response = await axios.post(`${this.baseUrl}/api/compat/config`, data);
+        return response.data;
+    }
+
+    async getCompatChannels() {
+        const response = await axios.get(`${this.baseUrl}/api/compat/channels`);
+        return response.data;
+    }
+
+    async getDiagnostics() {
+        const response = await axios.get(`${this.baseUrl}/api/diagnostics`);
+        return response.data;
+    }
+
+    async analyzeDiagnostic(file) {
+        const response = await axios.post(`${this.baseUrl}/api/diagnostics/analyze`, { file });
+        return response.data;
+    }
+
     // async getDownloadBody(taskId) {
     //     const response = await axios.get(`${this.baseUrl}/tasks/get-download-body?task_id=${taskId}`);
     //     return response.data;
@@ -525,6 +594,11 @@ export class ApiTaskService {
 
     async removeFavouriteChannel(id) {
         const response = await axios.delete(`${this.baseUrl}/api/player/favourites/${id}`);
+        return response.data;
+    }
+
+    async addFavouriteChannel(name, url) {
+        const response = await axios.post(`${this.baseUrl}/api/player/favourites`, { name, url });
         return response.data;
     }
 

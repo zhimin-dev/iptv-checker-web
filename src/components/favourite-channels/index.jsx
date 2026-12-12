@@ -27,7 +27,6 @@ export default function FavouriteChannelsPage() {
     const [list, setList] = useState([]);
     const [total, setTotal] = useState(0);
     const [page, setPage] = useState(0);
-    const [copied, setCopied] = useState(false);
     const [openSnackbar, setOpenSnackbar] = useState(false);
     const [snackbarMsg, setSnackbarMsg] = useState('');
 
@@ -70,18 +69,6 @@ export default function FavouriteChannelsPage() {
         }
     };
 
-    const subscribeUrl = window.document.location.origin + '/api/player/favourites.m3u8';
-
-    const handleCopySubscribe = async () => {
-        try {
-            await navigator.clipboard.writeText(subscribeUrl);
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1500);
-        } catch (e) {
-            // 忽略
-        }
-    };
-
     const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
     return (
@@ -90,17 +77,6 @@ export default function FavouriteChannelsPage() {
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2, flexWrap: 'wrap' }}>
                 <Typography variant="h6">{t('收藏的频道')}（{total}）</Typography>
                 <Box sx={{ flexGrow: 1 }} />
-                <Typography
-                    variant="caption"
-                    component="span"
-                    sx={{ color: 'primary.main', cursor: 'pointer', textDecoration: 'underline', maxWidth: 420, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-                    title={subscribeUrl}
-                >
-                    {subscribeUrl}
-                </Typography>
-                <Button size="small" variant="outlined" onClick={handleCopySubscribe}>
-                    {copied ? t('复制成功') : t('复制订阅地址')}
-                </Button>
             </Box>
             {list.length === 0 ? (
                 <Typography variant="body2" color="textSecondary" sx={{ py: 3 }}>
